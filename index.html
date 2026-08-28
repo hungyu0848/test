@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title id="meta-title">Alex Chen — Card</title>
+  <style>
+    :root {
+      --bg: #050505;
+      --card-bg: #0d0d0f;
+      --border: #222226;
+      --border-hover: #3f3f46;
+      --text: #f4f4f5;
+      --muted: #71717a;
+      --accent: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 1.5rem; }
+    
+    .card { width: 100%; max-width: 380px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; padding: 2rem; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.8); }
+    .header { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.75rem; }
+    .avatar-row { display: flex; justify-content: space-between; align-items: center; }
+    .avatar { width: 44px; height: 44px; border-radius: 50%; background: #27272a; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1rem; color: #fff; }
+    .status-badge { font-size: 0.75rem; color: #a1a1aa; border: 1px solid var(--border); padding: 0.25rem 0.6rem; border-radius: 9999px; }
+    
+    h1 { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.01em; }
+    .role { color: var(--accent); font-size: 0.85rem; font-weight: 500; }
+    .bio { color: var(--muted); font-size: 0.85rem; line-height: 1.4; }
+
+    .links { display: flex; flex-direction: column; gap: 0.6rem; }
+    .link-item { display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 8px; color: var(--text); text-decoration: none; font-size: 0.85rem; transition: all 0.2s; cursor: pointer; }
+    .link-item:hover { border-color: var(--border-hover); background: #18181b; }
+    .shortcut { font-size: 0.7rem; color: var(--muted); font-family: monospace; border: 1px solid #27272a; padding: 1px 5px; border-radius: 4px; }
+
+    .footer { margin-top: 1.5rem; }
+    .btn-vcf { width: 100%; padding: 0.75rem; background: var(--text); color: var(--bg); font-weight: 600; border: none; border-radius: 8px; font-size: 0.85rem; cursor: pointer; transition: opacity 0.2s; }
+    .btn-vcf:hover { opacity: 0.9; }
+
+    #toast { position: fixed; bottom: 1.5rem; background: #fff; color: #000; padding: 0.4rem 0.8rem; border-radius: 6px; font-size: 0.75rem; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <div class="header">
+      <div class="avatar-row">
+        <div class="avatar" id="c-avatar"></div>
+        <div class="status-badge" id="c-status"></div>
+      </div>
+      <div>
+        <h1 id="c-name"></h1>
+        <div class="role" id="c-role"></div>
+      </div>
+      <p class="bio" id="c-bio"></p>
+    </div>
+
+    <!-- 動態生成社群與動作按鈕 -->
+    <div class="links" id="links-container"></div>
+
+    <div class="footer">
+      <button class="btn-vcf" id="btn-vcard">存入手機通訊錄 (.vcf)</button>
+    </div>
+  </div>
+
+  <div id="toast">已複製 Email 至剪貼簿</div>
+
+  <script>
+    // 預設範例資料結構（修改此物件即可全域同步更新）
+    const CONFIG = {
+      name: "Alex Chen",
+      initials: "AC",
+      role: "Cloud & Systems Engineer",
+      bio: "專注於現代化後端架構、分散式系統與高可用性邊緣計算實作。",
+      status: "🟢 Available for Projects",
+      email: "alex.chen@example.com",
+      phone: "+886912345678",
+      company: "Independent Builder",
+      website: "https://alexchen.netlify.app",
+      channels: [
+        { label: "GitHub", url: "https://github.com", key: "G" },
+        { label: "LinkedIn", url: "https://linkedin.com", key: "L" },
+        { label: "X (Twitter)", url: "https://x.com", key: "X" },
+        { label: "Email (點擊複製)", action: "copy_email", key: "C" }
+      ]
+    };
+
+    // 視圖渲染：將配置資料動態注入 DOM
+    document.getElementById("meta-title").innerText = `${CONFIG.name} — Business Card`;
+    document.getElementById("c-avatar").innerText = CONFIG.initials;
+    document.getElementById("c-status").innerText = CONFIG.status;
+    document.getElementById("c-name").innerText = CONFIG.name;
+    document.getElementById("c-role").innerText = CONFIG.role;
+    document.getElementById("c-bio").innerText = CONFIG.bio;
+
+    const linksContainer = document.getElementById("links-container");
+    CONFIG.channels.forEach(item => {
+      const el = document.createElement(item.url ? "a" : "div");
+      el.className = "link-item";
+      if (item.url) {
+        el.href = item.url;
+        el.target = "_blank";
+      }
+      if (item.action === "copy_email") {
+        el.addEventListener("click", copyEmail);
+      }
+
+      el.innerHTML = `<span>${item.label}</span><span class="shortcut">${item.key}</span>`;
+      linksContainer.appendChild(el);
+    });
+
+    // 複製 Email 與浮動提示邏輯
+    function copyEmail() {
+      navigator.clipboard.writeText(CONFIG.email).then(() => {
+        const toast = document.getElementById("toast");
+        toast.style.opacity = "1";
+        setTimeout(() => toast.style.opacity = "0", 1500);
+      });
+    }
+
+    // 動態建構 vCard 3.0 標準格式並觸發本機下載
+    document.getElementById("btn-vcard").addEventListener("click", () => {
+      const vcard = [
+        "BEGIN:VCARD",
+        "VERSION:3.0",
+        `FN:${CONFIG.name}`,
+        `ORG:${CONFIG.company}`,
+        `TITLE:${CONFIG.role}`,
+        `EMAIL:${CONFIG.email}`,
+        `TEL:${CONFIG.phone}`,
+        `URL:${CONFIG.website}`,
+        `NOTE:${CONFIG.bio}`,
+        "END:VCARD"
+      ].join("\n");
+
+      const blob = new Blob([vcard], { type: "text/vcard;charset=utf-8;" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `${CONFIG.name.replace(/\s+/g, "_")}.vcf`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    });
+
+    // 全域鍵盤快捷鍵監聽（支援 G, L, X 導航與 C 複製）
+    window.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+      const pressed = e.key.toUpperCase();
+      const target = CONFIG.channels.find(c => c.key === pressed);
+      if (!target) return;
+
+      if (target.url) window.open(target.url, "_blank");
+      if (target.action === "copy_email") copyEmail();
+    });
+  </script>
+</body>
+</html>
